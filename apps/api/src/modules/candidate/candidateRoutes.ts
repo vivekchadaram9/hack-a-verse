@@ -13,6 +13,7 @@ import {
   CodingSubmitSchema,
   ErrorCodes,
   FinalSubmitSchema,
+  normalizeLanguageCode,
   OtpRequestSchema,
   OtpVerifySchema,
   ProctoringEventBatchSchema,
@@ -146,7 +147,8 @@ function projectQuestionForCandidate(q: any): CandidateCodingQuestionDTO {
     difficulty: q.difficulty,
     max_score: q.max_score ?? 50,
     display_order: q.display_order ?? 1,
-    skill_tags: q.skill_tags ?? [],
+    // Do not expose algorithmic pattern/topic tags (e.g. "Sliding Window", "Hash Map") to candidates.
+    skill_tags: [],
     constraints: q.constraints ?? [],
     input_format: q.input_format || undefined,
     output_format: q.output_format || undefined,
@@ -929,7 +931,11 @@ export async function registerCandidateRoutes(
       }
 
       const assessment = await AssessmentModel.findById(session.assessment_id).lean();
-      if (!assessment?.configuration.allowed_languages.includes(body.language)) {
+      if (
+        !assessment?.configuration.allowed_languages
+          .map(normalizeLanguageCode)
+          .includes(body.language)
+      ) {
         throw new AppError(
           422,
           ErrorCodes.VALIDATION_ERROR,
@@ -1020,7 +1026,11 @@ export async function registerCandidateRoutes(
       }
 
       const assessment = await AssessmentModel.findById(session.assessment_id).lean();
-      if (!assessment?.configuration.allowed_languages.includes(body.language)) {
+      if (
+        !assessment?.configuration.allowed_languages
+          .map(normalizeLanguageCode)
+          .includes(body.language)
+      ) {
         throw new AppError(
           422,
           ErrorCodes.VALIDATION_ERROR,

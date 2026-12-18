@@ -246,10 +246,10 @@ const QUESTION_BLUEPRINTS: BlueprintSeed[] = [
           'Handles unicode/symbol boundaries cleanly',
         ],
         skill_tags: ['Data Structures & Algorithms', 'Sliding Window', 'Hash Map'],
-        ts_starter: `export function longestUniqueWindow(s: string): number {\n  // TODO: implement O(n) sliding window\n  return 0;\n}`,
+        ts_starter: `export function longestUniqueWindow(s: string): number {\n  // TODO: implement your solution\n  return 0;\n}`,
         ts_reference: `export function longestUniqueWindow(s: string): number {\n  const lastSeen = new Map<string, number>();\n  let left = 0;\n  let best = 0;\n  for (let right = 0; right < s.length; right++) {\n    const ch = s[right];\n    const prev = lastSeen.get(ch);\n    if (prev !== undefined && prev >= left) {\n      left = prev + 1;\n    }\n    lastSeen.set(ch, right);\n    const len = right - left + 1;\n    if (len > best) best = len;\n  }\n  return best;\n}`,
         ts_driver: `import fs from 'node:fs';\n{{CANDIDATE_CODE}}\nconst raw = fs.readFileSync(0, 'utf8').trim();\nconst input = JSON.parse(raw);\nconsole.log(String(longestUniqueWindow(input)));`,
-        py_starter: `def longest_unique_window(s: str) -> int:\n    # TODO: implement O(n) sliding window\n    return 0`,
+        py_starter: `def longest_unique_window(s: str) -> int:\n    # TODO: implement your solution\n    return 0`,
         py_reference: `def longest_unique_window(s: str) -> int:\n    last_seen = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last_seen and last_seen[ch] >= left:\n            left = last_seen[ch] + 1\n        last_seen[ch] = right\n        best = max(best, right - left + 1)\n    return best`,
         py_driver: `import json, sys\n{{CANDIDATE_CODE}}\ndata = json.loads(sys.stdin.read().strip())\nprint(longest_unique_window(data))`,
         test_cases: [
@@ -278,10 +278,10 @@ const QUESTION_BLUEPRINTS: BlueprintSeed[] = [
           'Scales cleanly to large arrays',
         ],
         skill_tags: ['Data Structures & Algorithms', 'Sliding Window', 'Arrays'],
-        ts_starter: `export function longestDistinctSubarray(nums: number[]): number {\n  // TODO: implement O(n) sliding window\n  return 0;\n}`,
+        ts_starter: `export function longestDistinctSubarray(nums: number[]): number {\n  // TODO: implement your solution\n  return 0;\n}`,
         ts_reference: `export function longestDistinctSubarray(nums: number[]): number {\n  const lastSeen = new Map<number, number>();\n  let left = 0;\n  let best = 0;\n  for (let right = 0; right < nums.length; right++) {\n    const val = nums[right];\n    const prev = lastSeen.get(val);\n    if (prev !== undefined && prev >= left) {\n      left = prev + 1;\n    }\n    lastSeen.set(val, right);\n    const len = right - left + 1;\n    if (len > best) best = len;\n  }\n  return best;\n}`,
         ts_driver: `import fs from 'node:fs';\n{{CANDIDATE_CODE}}\nconst input = JSON.parse(fs.readFileSync(0, 'utf8').trim());\nconsole.log(String(longestDistinctSubarray(input)));`,
-        py_starter: `def longest_distinct_subarray(nums: list[int]) -> int:\n    # TODO: implement O(n) sliding window\n    return 0`,
+        py_starter: `def longest_distinct_subarray(nums: list[int]) -> int:\n    # TODO: implement your solution\n    return 0`,
         py_reference: `def longest_distinct_subarray(nums: list[int]) -> int:\n    last_seen = {}\n    left = 0\n    best = 0\n    for right, val in enumerate(nums):\n        if val in last_seen and last_seen[val] >= left:\n            left = last_seen[val] + 1\n        last_seen[val] = right\n        best = max(best, right - left + 1)\n    return best`,
         py_driver: `import json, sys\n{{CANDIDATE_CODE}}\ndata = json.loads(sys.stdin.read().strip())\nprint(longest_distinct_subarray(data))`,
         test_cases: [
@@ -309,7 +309,7 @@ const QUESTION_BLUEPRINTS: BlueprintSeed[] = [
     variants: [
       {
         variant_group: 'A',
-        title: 'API Sliding-Window Rate Limiter',
+        title: 'API Request Rate Limiter',
         prompt_markdown:
           'You are building an API gateway limiter. Given a non-decreasing array of request timestamps `timestamps` (in seconds), an integer `windowSec`, and an integer `limit`, return a boolean array where index `i` is `true` if request `i` is allowed (fewer than `limit` allowed requests occurred in `[t - windowSec + 1, t]`), and `false` otherwise.\n\nRejected requests do **not** consume quota.',
         input_format: 'JSON object `{"timestamps": number[], "windowSec": number, "limit": number}`',
@@ -323,10 +323,10 @@ const QUESTION_BLUEPRINTS: BlueprintSeed[] = [
           'Handles limit = 0 and empty timestamps',
         ],
         skill_tags: ['Node.js', 'REST APIs & Microservices', 'Queue / Two-Pointer'],
-        ts_starter: `export function allowRequests(timestamps: number[], windowSec: number, limit: number): boolean[] {\n  // TODO: implement sliding-window rate limiter\n  return [];\n}`,
+        ts_starter: `export function allowRequests(timestamps: number[], windowSec: number, limit: number): boolean[] {\n  // TODO: implement your solution\n  return [];\n}`,
         ts_reference: `export function allowRequests(timestamps: number[], windowSec: number, limit: number): boolean[] {\n  if (limit <= 0) return timestamps.map(() => false);\n  const accepted: number[] = [];\n  let head = 0;\n  const out: boolean[] = [];\n  for (const t of timestamps) {\n    const cutoff = t - windowSec + 1;\n    while (head < accepted.length && accepted[head] < cutoff) {\n      head++;\n    }\n    if (accepted.length - head < limit) {\n      accepted.push(t);\n      out.push(true);\n    } else {\n      out.push(false);\n    }\n  }\n  return out;\n}`,
         ts_driver: `import fs from 'node:fs';\n{{CANDIDATE_CODE}}\nconst { timestamps, windowSec, limit } = JSON.parse(fs.readFileSync(0, 'utf8').trim());\nconsole.log(JSON.stringify(allowRequests(timestamps, windowSec, limit)));`,
-        py_starter: `def allow_requests(timestamps: list[int], window_sec: int, limit: int) -> list[bool]:\n    # TODO: implement sliding-window rate limiter\n    return []`,
+        py_starter: `def allow_requests(timestamps: list[int], window_sec: int, limit: int) -> list[bool]:\n    # TODO: implement your solution\n    return []`,
         py_reference: `from collections import deque\ndef allow_requests(timestamps: list[int], window_sec: int, limit: int) -> list[bool]:\n    if limit <= 0:\n        return [False] * len(timestamps)\n    q = deque()\n    out = []\n    for t in timestamps:\n        cutoff = t - window_sec + 1\n        while q and q[0] < cutoff:\n            q.popleft()\n        if len(q) < limit:\n            q.append(t)\n            out.append(True)\n        else:\n            out.append(False)\n    return out`,
         py_driver: `import json, sys\n{{CANDIDATE_CODE}}\nd = json.loads(sys.stdin.read().strip())\nprint(json.dumps(allow_requests(d['timestamps'], d['windowSec'], d['limit']), separators=(',', ':')))`,
         test_cases: [
@@ -429,10 +429,10 @@ const QUESTION_BLUEPRINTS: BlueprintSeed[] = [
           'Never reuses the same index twice',
         ],
         skill_tags: ['Data Structures & Algorithms', 'Hash Map'],
-        ts_starter: `export function twoSumPair(nums: number[], target: number): number[] {\n  // TODO: implement O(n) hash lookup\n  return [];\n}`,
+        ts_starter: `export function twoSumPair(nums: number[], target: number): number[] {\n  // TODO: implement your solution\n  return [];\n}`,
         ts_reference: `export function twoSumPair(nums: number[], target: number): number[] {\n  const seen = new Map<number, number>();\n  for (let i = 0; i < nums.length; i++) {\n    const comp = target - nums[i];\n    const j = seen.get(comp);\n    if (j !== undefined) return [j, i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}`,
         ts_driver: `import fs from 'node:fs';\n{{CANDIDATE_CODE}}\nconst { nums, target } = JSON.parse(fs.readFileSync(0, 'utf8').trim());\nconsole.log(JSON.stringify(twoSumPair(nums, target)));`,
-        py_starter: `def two_sum_pair(nums: list[int], target: int) -> list[int]:\n    # TODO: implement O(n) hash lookup\n    return []`,
+        py_starter: `def two_sum_pair(nums: list[int], target: int) -> list[int]:\n    # TODO: implement your solution\n    return []`,
         py_reference: `def two_sum_pair(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, val in enumerate(nums):\n        comp = target - val\n        if comp in seen:\n            return [seen[comp], i]\n        seen[val] = i\n    return []`,
         py_driver: `import json, sys\n{{CANDIDATE_CODE}}\nd = json.loads(sys.stdin.read().strip())\nprint(json.dumps(two_sum_pair(d['nums'], d['target']), separators=(',', ':')))`,
         test_cases: [

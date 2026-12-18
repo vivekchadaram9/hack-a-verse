@@ -15,6 +15,33 @@ export const AllowedLanguageSchema = z.enum([
 ]);
 export type AllowedLanguage = z.infer<typeof AllowedLanguageSchema>;
 
+export const LANGUAGE_DISPLAY_LABELS: Record<AllowedLanguage, string> = {
+  typescript: 'TypeScript',
+  python: 'Python',
+  java: 'Java',
+  go: 'Go',
+  cpp: 'C++',
+};
+
+export function normalizeLanguageCode(lang: string): AllowedLanguage {
+  const lower = String(lang ?? '').trim().toLowerCase();
+  if (lower === 'c++' || lower === 'cpp') return 'cpp';
+  if (lower === 'python' || lower === 'py') return 'python';
+  if (lower === 'java') return 'java';
+  if (lower === 'go' || lower === 'golang') return 'go';
+  return 'typescript';
+}
+
+export function formatLanguageLabel(lang: string): string {
+  const lower = String(lang ?? '').trim().toLowerCase();
+  if (lower === 'c++' || lower === 'cpp') return 'C++';
+  if (lower === 'typescript' || lower === 'ts') return 'TypeScript';
+  if (lower === 'python' || lower === 'py') return 'Python';
+  if (lower === 'java') return 'Java';
+  if (lower === 'go' || lower === 'golang') return 'Go';
+  return lang;
+}
+
 export const DimensionCodeSchema = z.enum([
   'DOM',
   'EXT',

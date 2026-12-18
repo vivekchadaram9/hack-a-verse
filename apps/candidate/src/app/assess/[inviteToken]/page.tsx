@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import type { CandidateInvitationSummaryDTO } from '@signalbench/contracts';
+import { formatLanguageLabel, type CandidateInvitationSummaryDTO } from '@signalbench/contracts';
 import { Button, StatusPill } from '@signalbench/ui';
 import {
   AlertTriangle,
@@ -189,7 +189,7 @@ export default function InvitationLandingPage() {
                 {invite.configuration.coding_duration_minutes} minutes timed
               </p>
               <p className="mt-1 text-xs text-[#64748B]">
-                Languages: {invite.configuration.allowed_languages.join(', ')}
+                Languages: {invite.configuration.allowed_languages.map(formatLanguageLabel).join(', ')}
               </p>
             </div>
           )}

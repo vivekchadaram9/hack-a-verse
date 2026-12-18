@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -14,6 +14,7 @@ import {
   Sparkles,
   Video,
 } from 'lucide-react';
+import { formatLanguageLabel } from '@signalbench/contracts';
 import { Button } from '@signalbench/ui';
 import { RecruiterShell } from '@/components/RecruiterShell';
 import { AssessmentTypeBadge, WorkflowStatusPill } from '@/components/AssessmentBadges';
@@ -71,6 +72,17 @@ function AnimatedProgressBar({
   );
 }
 
+const DIMENSION_FULL_LABELS: Record<string, string> = {
+  DOM: 'Assertiveness & Direction',
+  EXT: 'Social Interaction & Expression',
+  PAT: 'Pace & Tempo Preference',
+  FRM: 'Structure & Process Orientation',
+  DEC: 'Decision-Making Style',
+  ADP: 'Adaptability & Change Comfort',
+  LED: 'Ownership & Leadership Tendency',
+  COL: 'Collaboration & Alignment',
+};
+
 function InteractivePsychometricRadar({ dimensions }: { dimensions: any[] }) {
   const [progress, setProgress] = useState(0);
   const [hoveredDim, setHoveredDim] = useState<string | null>(null);
@@ -82,23 +94,29 @@ function InteractivePsychometricRadar({ dimensions }: { dimensions: any[] }) {
 
   if (dimensions.length === 0) return null;
 
-  const size = 260;
-  const center = size / 2;
-  const maxR = 92;
+  const width = 660;
+  const height = 390;
+  const cx = width / 2;
+  const cy = height / 2;
+  const maxR = 112;
   const count = dimensions.length;
 
-  const pointFor = (idx: number, ratio: number) => {
+  const coordsFor = (idx: number, ratio: number) => {
     const angle = (Math.PI * 2 * idx) / count - Math.PI / 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
     return {
-      x: center + Math.cos(angle) * maxR * ratio,
-      y: center + Math.sin(angle) * maxR * ratio,
+      x: cx + cos * maxR * ratio,
+      y: cy + sin * maxR * ratio,
+      cos,
+      sin,
     };
   };
 
   const polygonPoints = dimensions
     .map((d, i) => {
       const r = ((d.score ?? 0) / 100) * progress;
-      const p = pointFor(i, r);
+      const p = coordsFor(i, r);
       return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
     })
     .join(' ');
@@ -107,13 +125,13 @@ function InteractivePsychometricRadar({ dimensions }: { dimensions: any[] }) {
 
   return (
     <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 flex flex-col items-center gap-3">
-      <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[260px] overflow-visible">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[660px] overflow-visible">
         {[0.25, 0.5, 0.75, 1].map((ring) => (
           <polygon
             key={ring}
             points={dimensions
               .map((_, i) => {
-                const p = pointFor(i, ring);
+                const p = coordsFor(i, ring);
                 return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
               })
               .join(' ')}
@@ -123,58 +141,134 @@ function InteractivePsychometricRadar({ dimensions }: { dimensions: any[] }) {
             strokeWidth={1}
           />
         ))}
+        {[25, 50, 75, 100].map((tick) => (
+          <text
+            key={tick}
+            x={cx + 4}
+            y={cy - (maxR * tick) / 100 + 3}
+            className="fill-[#94A3B8] text-[9px] font-medium pointer-events-none select-none"
+          >
+            {tick}
+          </text>
+        ))}
+
         {dimensions.map((d, i) => {
-          const outer = pointFor(i, 1);
-          const labelPos = pointFor(i, 1.18);
+          const outer = coordsFor(i, 1);
+          const labelPos = coordsFor(i, 1.24);
+          const isVerticalCenter = Math.abs(outer.cos) < 0.2;
+          const textAnchor: 'middle' | 'start' | 'end' = isVerticalCenter
+            ? 'middle'
+            : outer.cos > 0
+              ? 'start'
+              : 'end';
+          const yOffset = isVerticalCenter ? (outer.sin < 0 ? -10 : 12) : 0;
+          const fullName = d.label || DIMENSION_FULL_LABELS[d.dimension] || d.dimension;
+          const isActive = hoveredDim === d.dimension;
+
           return (
-            <g key={d.dimension}>
-              <line x1={center} y1={center} x2={outer.x} y2={outer.y} stroke="#CBD5E1" strokeWidth={1} />
+            <g
+              key={d.dimension}
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredDim(d.dimension)}
+              onMouseLeave={() => setHoveredDim(null)}
+              onClick={() =>
+                setHoveredDim((prev) => (prev === d.dimension ? null : d.dimension))
+              }
+            >
+              <title>
+                {`${fullName} (${d.dimension}): ${d.score ?? 0}/100 (${d.band}) — ${
+                  d.pole_description ?? ''
+                }`}
+              </title>
+              <line
+                x1={cx}
+                y1={cy}
+                x2={outer.x}
+                y2={outer.y}
+                stroke={isActive ? '#6D5DFC' : '#CBD5E1'}
+                strokeWidth={isActive ? 2 : 1}
+                className="transition-colors duration-150"
+              />
               <text
                 x={labelPos.x}
-                y={labelPos.y}
-                textAnchor="middle"
+                y={labelPos.y + yOffset}
+                textAnchor={textAnchor}
                 dominantBaseline="middle"
-                className="fill-[#334155] text-[10px] font-bold"
+                className={`text-[11px] transition-colors duration-150 select-none ${
+                  isActive ? 'fill-[#1E296B] font-bold' : 'fill-[#334155] font-semibold'
+                }`}
               >
-                {d.dimension}
+                <tspan>{fullName}</tspan>
+                <tspan
+                  x={labelPos.x}
+                  dy="14"
+                  className={`text-[10px] font-medium ${
+                    isActive ? 'fill-[#6D5DFC]' : 'fill-[#64748B]'
+                  }`}
+                >
+                  {d.score ?? 0}/100 · {d.band === 'NOT_ANSWERED' ? 'Not answered' : d.band}
+                </tspan>
               </text>
             </g>
           );
         })}
+
         <polygon
           points={polygonPoints}
           fill="rgba(109, 93, 252, 0.22)"
           stroke="#6D5DFC"
           strokeWidth={2}
-          className="transition-all duration-700 ease-out"
+          className="transition-all duration-700 ease-out pointer-events-none"
         />
+
         {dimensions.map((d, i) => {
-          const p = pointFor(i, ((d.score ?? 0) / 100) * progress);
+          const p = coordsFor(i, ((d.score ?? 0) / 100) * progress);
+          const fullName = d.label || DIMENSION_FULL_LABELS[d.dimension] || d.dimension;
           const active = hoveredDim === d.dimension;
           return (
-            <circle
+            <g
               key={d.dimension}
-              cx={p.x}
-              cy={p.y}
-              r={active ? 6 : 4}
-              fill={active ? '#1E296B' : '#6D5DFC'}
-              stroke="#FFFFFF"
-              strokeWidth={1.5}
-              className="cursor-pointer transition-all duration-200"
+              className="cursor-pointer"
               onMouseEnter={() => setHoveredDim(d.dimension)}
               onMouseLeave={() => setHoveredDim(null)}
-            />
+              onClick={() =>
+                setHoveredDim((prev) => (prev === d.dimension ? null : d.dimension))
+              }
+            >
+              <title>
+                {`${fullName} (${d.dimension}): ${d.score ?? 0}/100 (${d.band}) — ${
+                  d.pole_description ?? ''
+                }`}
+              </title>
+              <circle cx={p.x} cy={p.y} r={12} fill="transparent" />
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={active ? 6.5 : 4.5}
+                fill={active ? '#1E296B' : '#6D5DFC'}
+                stroke="#FFFFFF"
+                strokeWidth={1.5}
+                className="transition-all duration-200"
+              />
+            </g>
           );
         })}
       </svg>
-      <div className="w-full rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2 text-center text-[11px] text-[#334155] min-h-[38px]">
+
+      <div className="w-full rounded-[8px] border border-[#E2E8F0] bg-white px-4 py-2.5 text-center text-xs text-[#334155] min-h-[42px] flex items-center justify-center">
         {hovered ? (
           <span>
-            <strong>{hovered.label}</strong>: {hovered.score}/100 ({hovered.band}) —{' '}
+            <strong className="text-[#1E296B]">
+              {hovered.label || DIMENSION_FULL_LABELS[hovered.dimension] || hovered.dimension}
+            </strong>{' '}
+            <span className="text-[#64748B]">({hovered.dimension})</span>:{' '}
+            <strong>{hovered.score ?? 0}/100</strong> ({hovered.band === 'NOT_ANSWERED' ? 'Not answered' : hovered.band}) —{' '}
             {hovered.pole_description}
           </span>
         ) : (
-          <span className="text-[#64748B]">Hover any vertex on the radar graph to inspect dimension detail.</span>
+          <span className="text-[#64748B]">
+            Hover or click any dimension label or vertex on the radar chart to inspect behavioural detail.
+          </span>
         )}
       </div>
     </div>
@@ -232,10 +326,20 @@ function InteractiveCodingChart({ problems }: { problems: any[] }) {
   );
 }
 
+function formatDurationClock(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
 function RecordingPlaybackCard({ rec }: { rec: any }) {
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [knownDuration, setKnownDuration] = useState<number>(rec.duration_seconds ?? 0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const loadRecording = async () => {
     if (!rec.download_url) return;
@@ -248,11 +352,59 @@ function RecordingPlaybackCard({ rec }: { rec: any }) {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
-      setMediaUrl(URL.createObjectURL(blob));
+      const objectUrl = URL.createObjectURL(blob);
+      setMediaUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return objectUrl;
+      });
     } catch (e) {
       setErrMsg((e as Error).message || 'Failed to load recording');
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRecording();
+    return () => {
+      setMediaUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rec.download_url]);
+
+  const handleLoadedMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const video = e.currentTarget;
+    video.playbackRate = playbackRate;
+    if (video.duration === Infinity || Number.isNaN(video.duration)) {
+      video.currentTime = 1e101;
+      const onTimeUpdate = () => {
+        video.removeEventListener('timeupdate', onTimeUpdate);
+        if (Number.isFinite(video.duration) && video.duration > 0) {
+          setKnownDuration(video.duration);
+        }
+        video.currentTime = 0;
+      };
+      video.addEventListener('timeupdate', onTimeUpdate);
+    } else if (Number.isFinite(video.duration) && video.duration > 0) {
+      setKnownDuration(video.duration);
+    }
+  };
+
+  const skipSeconds = (delta: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const maxD = Number.isFinite(video.duration) ? video.duration : knownDuration;
+    const target = Math.max(0, Math.min(maxD || Infinity, video.currentTime + delta));
+    video.currentTime = target;
+  };
+
+  const changeRate = (rate: number) => {
+    setPlaybackRate(rate);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = rate;
     }
   };
 
@@ -267,20 +419,60 @@ function RecordingPlaybackCard({ rec }: { rec: any }) {
           </span>
         </div>
         <span className="text-[#64748B] sb-tabular">
-          {Math.max(1, Math.round((rec.size_bytes ?? 0) / 1024))} KB · {rec.duration_seconds ?? 0}s
+          {Math.max(1, Math.round((rec.size_bytes ?? 0) / 1024))} KB ·{' '}
+          {formatDurationClock(knownDuration || rec.duration_seconds || 0)}
         </span>
       </div>
       {mediaUrl ? (
         <div className="space-y-2">
-          <video controls src={mediaUrl} className="w-full max-h-64 rounded-[8px] bg-[#0B1020]" />
-          <a
-            href={mediaUrl}
-            download={`${rec.stream_type.toLowerCase()}.webm`}
-            className="inline-flex items-center gap-1 font-semibold text-[#1E296B] hover:underline"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download recording (.webm)
-          </a>
+          <video
+            ref={videoRef}
+            controls
+            preload="metadata"
+            onLoadedMetadata={handleLoadedMetadata}
+            src={mediaUrl}
+            className="w-full max-h-64 rounded-[8px] bg-[#0B1020]"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => skipSeconds(-10)}
+                className="rounded-[6px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+              >
+                -10s
+              </button>
+              <button
+                type="button"
+                onClick={() => skipSeconds(10)}
+                className="rounded-[6px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+              >
+                +10s
+              </button>
+              {[1, 1.5, 2].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => changeRate(r)}
+                  className={`rounded-[6px] border px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                    playbackRate === r
+                      ? 'border-[#1E296B] bg-[#EEF2FF] text-[#1E296B]'
+                      : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#F1F5F9]'
+                  }`}
+                >
+                  {r}x
+                </button>
+              ))}
+            </div>
+            <a
+              href={mediaUrl}
+              download={`${rec.stream_type.toLowerCase()}.webm`}
+              className="inline-flex items-center gap-1 font-semibold text-[#1E296B] hover:underline"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download recording (.webm)
+            </a>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
@@ -559,7 +751,7 @@ export default function CandidateReportDetailPage() {
                 { id: 'overview', label: 'Overview & Skill Evidence' },
                 { id: 'coding', label: 'Coding Q&A & Execution' },
                 { id: 'psychometric', label: 'Psychometric Profile' },
-                { id: 'proctoring', label: `Proctoring & Notes (${proctorEvents.length})` },
+                { id: 'proctoring', label: `Recordings & Proctoring (${recordings.length} video · ${proctorEvents.length} events)` },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -726,7 +918,7 @@ export default function CandidateReportDetailPage() {
                             <h4 className="text-sm font-bold text-[#0F172A]">{p.title}</h4>
                             {p.language && (
                               <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-[#475569] border border-[#E2E8F0]">
-                                {p.language}
+                                {formatLanguageLabel(p.language)}
                               </span>
                             )}
                           </div>

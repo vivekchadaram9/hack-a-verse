@@ -2,10 +2,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import type {
-  AllowedLanguage,
-  CandidateCodingQuestionDTO,
-  CandidateSubmissionSummaryDTO,
+import {
+  formatLanguageLabel,
+  normalizeLanguageCode,
+  type AllowedLanguage,
+  type CandidateCodingQuestionDTO,
+  type CandidateSubmissionSummaryDTO,
 } from '@signalbench/contracts';
 import { Button, StatusPill } from '@signalbench/ui';
 import {
@@ -33,10 +35,10 @@ const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
 
 const LANGUAGE_LABELS: Record<AllowedLanguage, string> = {
   typescript: 'TypeScript',
-  python: 'Python 3',
-  java: 'Java 21',
-  go: 'Go 1.23',
-  cpp: 'C++ 17',
+  python: 'Python',
+  java: 'Java',
+  go: 'Go',
+  cpp: 'C++',
 };
 
 const MONACO_LANG_MAP: Record<AllowedLanguage, string> = {
@@ -181,10 +183,11 @@ export function CodingWorkspace({
     }
   };
 
-  const availableLanguages =
+  const rawAvailable =
     allowedLanguages.length > 0
       ? allowedLanguages
       : (question.variants.map((v) => v.language) as AllowedLanguage[]);
+  const availableLanguages = Array.from(new Set(rawAvailable.map((l) => normalizeLanguageCode(l))));
 
   return (
     <div className="h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row overflow-hidden bg-[#F8FAFC]">
@@ -246,19 +249,6 @@ export function CodingWorkspace({
               </button>
             )}
           </div>
-
-          {question.skill_tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {question.skill_tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-xs font-medium text-[#475569]"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
 
           {/* Sanitized Paragraph Rendering */}
           <div className="space-y-3 text-sm leading-relaxed text-[#334155]">
@@ -361,7 +351,7 @@ export function CodingWorkspace({
             >
               {availableLanguages.map((lang) => (
                 <option key={lang} value={lang}>
-                  {LANGUAGE_LABELS[lang] ?? lang}
+                  {LANGUAGE_LABELS[lang] ?? formatLanguageLabel(lang)}
                 </option>
               ))}
             </select>

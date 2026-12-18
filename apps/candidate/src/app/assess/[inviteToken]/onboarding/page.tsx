@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import type { CandidateInvitationSummaryDTO } from '@signalbench/contracts';
+import { formatLanguageLabel, type CandidateInvitationSummaryDTO } from '@signalbench/contracts';
 import { Button, StatusPill } from '@signalbench/ui';
 import { ArrowRight, Eye, FileText, Info, ShieldAlert } from 'lucide-react';
 import { CandidateShell } from '@/components/CandidateShell';
@@ -123,7 +123,7 @@ export default function OnboardingConsentPage() {
             <div>
               <span className="text-[#64748B]">Languages</span>
               <p className="mt-0.5 font-semibold text-[#0F172A]">
-                {hasCoding ? cfg.allowed_languages.join(', ') : 'None'}
+                {hasCoding ? cfg.allowed_languages.map(formatLanguageLabel).join(', ') : 'None'}
               </p>
             </div>
             <div>

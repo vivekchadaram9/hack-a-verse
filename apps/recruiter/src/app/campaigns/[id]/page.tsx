@@ -31,6 +31,8 @@ import {
   Difficulty,
   DimensionCode,
   ExtractedSkill,
+  formatLanguageLabel,
+  normalizeLanguageCode,
   Seniority,
 } from '@signalbench/contracts';
 import { Button } from '@signalbench/ui';
@@ -170,7 +172,11 @@ function WizardInner() {
           if (cfg) {
             setCodingDuration(cfg.coding_duration_minutes ?? 45);
             setDifficulty(cfg.difficulty ?? 'MEDIUM');
-            setAllowedLanguages(cfg.allowed_languages ?? ['typescript', 'python']);
+            setAllowedLanguages(
+              Array.from(
+                new Set((cfg.allowed_languages ?? ['typescript', 'python']).map(normalizeLanguageCode))
+              )
+            );
           }
         }
         setQuestions(qRes.questions ?? []);
@@ -1555,13 +1561,13 @@ function WizardInner() {
                                     : [...prev, lang]
                                 );
                               }}
-                              className={`rounded-[8px] border px-3 py-1.5 text-xs font-semibold capitalize ${
+                              className={`rounded-[8px] border px-3 py-1.5 text-xs font-semibold ${
                                 active
                                   ? 'border-[#1E296B] bg-[#EEF2FF] text-[#1E296B]'
                                   : 'border-[#CBD5E1] bg-white text-[#475569]'
                               }`}
                             >
-                              {lang}
+                              {formatLanguageLabel(lang)}
                             </button>
                           );
                         }

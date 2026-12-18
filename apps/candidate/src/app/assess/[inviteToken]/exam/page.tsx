@@ -2,11 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import type {
-  AllowedLanguage,
-  CandidateSessionStartDTO,
-  CandidateSubmissionSummaryDTO,
-  PsychometricItemDTO,
+import {
+  normalizeLanguageCode,
+  type AllowedLanguage,
+  type CandidateSessionStartDTO,
+  type CandidateSubmissionSummaryDTO,
+  type PsychometricItemDTO,
 } from '@signalbench/contracts';
 import { CandidateHeader } from '@/components/CandidateHeader';
 import { CodingWorkspace } from '@/components/CodingWorkspace';
@@ -130,7 +131,9 @@ export default function ActiveExamPage() {
         const initialLangs: Record<string, AllowedLanguage> = {};
         const initialCode: Record<string, string> = {};
         const initialFlags = new Set<string>();
-        const defaultLang = (sess.configuration.allowed_languages[0] ?? 'typescript') as AllowedLanguage;
+        const defaultLang = normalizeLanguageCode(
+          sess.configuration.allowed_languages[0] ?? 'typescript'
+        );
 
         for (const q of sess.coding_questions) {
           const serverDraft = sess.saved_drafts.find((d) => d.question_id === q.question_id);
@@ -513,8 +516,7 @@ export default function ActiveExamPage() {
   const activeQuestion = sessionData?.coding_questions[activeQuestionIdx] ?? null;
   const activeLanguage: AllowedLanguage = activeQuestion
     ? (langByQuestion[activeQuestion.question_id] ??
-        (sessionData?.configuration.allowed_languages[0] as AllowedLanguage) ??
-        'typescript')
+        normalizeLanguageCode(sessionData?.configuration.allowed_languages[0] ?? 'typescript'))
     : 'typescript';
   const activeCodeKey = activeQuestion ? `${activeQuestion.question_id}:${activeLanguage}` : '';
   const activeCode = activeCodeKey ? (codeMap[activeCodeKey] ?? '') : '';

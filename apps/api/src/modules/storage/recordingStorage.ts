@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { logger } from '../../shared/logger';
+import { ensureSeekableWebm } from './webmSeekIndex';
 
 export type RecordingStreamType = 'SCREEN_MIC' | 'CAMERA_MIC' | 'AUDIO';
 
@@ -18,10 +19,10 @@ export interface IRecordingStorage {
     streamType: RecordingStreamType;
     chunk: Buffer;
   }): Promise<StoredRecordingChunkResult>;
-  readRecording(blobPath: string): Promise<Buffer | null>;
+  readRecording(blobPath: string, fallbackDurationSeconds?: number): Promise<Buffer | null>;
 }
 
-const LOCAL_RECORDINGS_ROOT = path.resolve(process.cwd(), 'storage', 'recordings');
+const LOCAL_RECORDINGS_ROOT = path.resolve(__dirname, '..', '..', '..', 'storage', 'recordings');
 
 function safeSegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -90,23 +91,44 @@ class LocalAndAzureRecordingStorage implements IRecordingStorage {
     };
   }
 
-  async readRecording(blobPath: string): Promise<Buffer | null> {
+  async readRecording(blobPath: string, fallbackDurationSeconds?: number): Promise<Buffer | null> {
     if (blobPath.startsWith('http://') || blobPath.startsWith('https://')) {
       const sas = this.azureSasToken ? `?${this.azureSasToken.replace(/^\?/, '')}` : '';
       const res = await fetch(`${blobPath}${sas}`);
       if (!res.ok) return null;
-      return Buffer.from(await res.arrayBuffer());
+      const buf = Buffer.from(await res.arrayBuffer());
+      return ensureSeekableWebm(buf, fallbackDurationSeconds);
     }
     const normalized = path.normalize(blobPath).replace(/^(\.\.(\/|\\|$))+/, '');
-    const fullPath = path.join(LOCAL_RECORDINGS_ROOT, normalized);
-    if (!fullPath.startsWith(LOCAL_RECORDINGS_ROOT)) {
-      return null;
+    const candidates = [
+      path.join(LOCAL_RECORDINGS_ROOT, normalized),
+      path.join(path.resolve(process.cwd(), 'storage', 'recordings'), normalized),
+    ];
+    for (const fullPath of candidates) {
+      if (
+        !fullPath.startsWith(LOCAL_RECORDINGS_ROOT) &&
+        !fullPath.startsWith(path.resolve(process.cwd(), 'storage', 'recordings'))
+      ) {
+        continue;
+      }
+      try {
+        const raw = await fs.readFile(fullPath);
+        const seekable = ensureSeekableWebm(raw, fallbackDurationSeconds);
+        if (seekable !== raw) {
+          // Persist seekable SeekHead/Duration/Cues index back once so future reads & downloads seek cleanly
+          await fs.writeFile(fullPath, seekable).catch((err) => {
+            logger.warn(
+              { err: (err as Error).message, fullPath },
+              'Failed to cache seek-indexed WebM back to disk'
+            );
+          });
+        }
+        return seekable;
+      } catch {
+        // try next candidate
+      }
     }
-    try {
-      return await fs.readFile(fullPath);
-    } catch {
-      return null;
-    }
+    return null;
   }
 }
 

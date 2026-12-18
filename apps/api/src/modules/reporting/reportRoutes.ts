@@ -354,13 +354,36 @@ export async function registerReportRoutes(
       throw new AppError(404, ErrorCodes.NOT_FOUND, 'Recording artifact not found.');
     }
 
-    const buffer = await recordingStorage.readRecording(rec.blob_path);
+    const buffer = await recordingStorage.readRecording(rec.blob_path, rec.duration_seconds);
     if (!buffer) {
       throw new AppError(404, ErrorCodes.NOT_FOUND, 'Recording media file unavailable on storage.');
     }
 
-    reply.header('Content-Type', rec.mime_type || 'video/webm');
+    const total = buffer.length;
+    const contentType = rec.mime_type || 'video/webm';
+    const rangeHeader = request.headers.range;
+
+    reply.header('Accept-Ranges', 'bytes');
+    reply.header('Content-Type', contentType);
     reply.header('Content-Disposition', `inline; filename="${rec.stream_type.toLowerCase()}.webm"`);
+
+    if (rangeHeader) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+      if (match) {
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+        if (Number.isFinite(start) && Number.isFinite(end) && start <= end && start < total) {
+          const slice = buffer.subarray(start, end + 1);
+          reply.code(206);
+          reply.header('Content-Range', `bytes ${start}-${end}/${total}`);
+          reply.header('Content-Length', String(slice.length));
+          return reply.send(slice);
+        }
+        return reply.code(416).header('Content-Range', `bytes */${total}`).send();
+      }
+    }
+
+    reply.header('Content-Length', String(total));
     return reply.send(buffer);
   });
 }
