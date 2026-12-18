@@ -1,0 +1,410 @@
+openapi: 3.1.0
+info:
+  title: WelHire Test Labs Assessment Platform API
+  version: 1.0.0
+  description: >
+    Multi-tenant B2B SaaS Assessment Platform supporting Coding & Psychometric (WBPI-40)
+    assessments, Candidate examination runtime, and Integration APIs + Webhooks.
+servers:
+  - url: https://api.signalbench.local/api/v1
+    description: Local / Hackathon Development Server
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Recruiter / OrgAdmin / HiringManager / SuperAdmin JWT
+    CandidateSessionAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OTP-verified scoped Candidate Session JWT (aud=candidate)
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Scoped tenant Integration API key (sb_live_...)
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+    CampaignId:
+      name: campaignId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ApiError:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: array, items: { type: object } }
+        meta:
+          type: object
+          required: [request_id]
+          properties:
+            request_id: { type: string }
+
+    CampaignCreateRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 180 }
+        department: { type: string }
+        target_seniority:
+          type: string
+          enum: [INTERN, JUNIOR, MID, SENIOR, STAFF]
+
+    AssessmentConfigRequest:
+      type: object
+      required: [assessment_type, difficulty, coding_duration_minutes, allowed_languages]
+      properties:
+        assessment_type:
+          type: string
+          enum: [CODING, PSYCHOMETRIC, COMBINED]
+        difficulty:
+          type: string
+          enum: [EASY, MEDIUM, HARD, MIXED]
+        coding_duration_minutes: { type: integer, minimum: 0, maximum: 240 }
+        psychometric_soft_minutes: { type: integer, minimum: 0, maximum: 90 }
+        allowed_languages:
+          type: array
+          items: { type: string, enum: [typescript, python, java, go, cpp] }
+        enable_camera_proctoring: { type: boolean, default: false }
+        enable_mic_check: { type: boolean, default: false }
+        enable_screen_share: { type: boolean, default: false }
+        enable_tab_monitoring: { type: boolean, default: true }
+
+    CandidateInviteVerifyRequest:
+      type: object
+      required: [invite_token, otp_code]
+      properties:
+        invite_token: { type: string }
+        otp_code: { type: string, pattern: "^[0-9]{6}$" }
+
+    CodingRunSampleRequest:
+      type: object
+      required: [question_id, language, source_code]
+      properties:
+        question_id: { type: string, format: uuid }
+        language: { type: string }
+        source_code: { type: string, maxLength: 100000 }
+
+    PsychometricResponseBatchRequest:
+      type: object
+      required: [responses]
+      properties:
+        responses:
+          type: array
+          items:
+            type: object
+            required: [item_code, dimension_code, response_value]
+            properties:
+              item_code: { type: string }
+              dimension_code: { type: string, enum: [DOM, EXT, PAT, FRM, DEC, ADP, LED, COL] }
+              response_value: { type: string }
+              latency_ms: { type: integer, minimum: 0 }
+
+    IntegrationEnrollCandidateRequest:
+      type: object
+      required: [candidates]
+      properties:
+        suppress_email: { type: boolean, default: false }
+        expires_in_hours: { type: integer, default: 72, minimum: 1, maximum: 720 }
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [email, full_name]
+            properties:
+              email: { type: string, format: email }
+              full_name: { type: string }
+              external_candidate_id: { type: string }
+
+    WebhookCreateRequest:
+      type: object
+      required: [url, subscribed_events]
+      properties:
+        url: { type: string, format: uri }
+        description: { type: string }
+        subscribed_events:
+          type: array
+          items:
+            type: string
+            enum: [candidate.invited, candidate.started, assessment.submitted, report.generated]
+
+    AssessmentReportResponse:
+      type: object
+      required: [report_id, campaign_candidate_id, generated_at, proctoring_summary]
+      properties:
+        report_id: { type: string, format: uuid }
+        campaign_candidate_id: { type: string, format: uuid }
+        external_candidate_id: { type: string, nullable: true }
+        coding_evaluation:
+          type: object
+          nullable: true
+          properties:
+            score_pct: { type: number }
+            passed_cases: { type: integer }
+            total_cases: { type: integer }
+            problems: { type: array, items: { type: object } }
+        psychometric_profile:
+          type: object
+          nullable: true
+          properties:
+            disclaimer: { type: string }
+            dimensions:
+              type: object
+              additionalProperties:
+                type: object
+                properties:
+                  score: { type: number, minimum: 0, maximum: 100 }
+                  band: { type: string, enum: [LOW, BALANCED, HIGH] }
+        proctoring_summary:
+          type: object
+          properties:
+            integrity_signal: { type: string, enum: [CLEAN, LOW_SIGNAL, REVIEW_RECOMMENDED] }
+            event_counts: { type: object }
+        generated_at: { type: string, format: date-time }
+
+paths:
+  /health/probe:
+    get:
+      summary: 1-byte latency probe for candidate network readiness
+      security: []
+      parameters:
+        - name: size
+          in: query
+          schema: { type: integer, default: 1, maximum: 64 }
+      responses:
+        "200":
+          description: Single byte response
+
+  /auth/login:
+    post:
+      summary: Authenticate recruiter or org admin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: Access token + Set-Cookie refresh }
+        "401": { description: Invalid credentials }
+
+  /campaigns:
+    get:
+      summary: List campaigns for authenticated organisation
+      responses:
+        "200": { description: Paginated campaigns }
+    post:
+      summary: Create draft assessment campaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampaignCreateRequest" }
+      responses:
+        "201": { description: Draft campaign created }
+
+  /campaigns/{campaignId}/jd:
+    post:
+      summary: Upload or paste Job Description and extract skills
+      parameters: [{ $ref: "#/components/parameters/CampaignId" }]
+      responses:
+        "200": { description: Parsed JD and extracted skills }
+
+  /campaigns/{campaignId}/configuration:
+    put:
+      summary: Configure assessment type, duration, languages, and proctoring
+      parameters: [{ $ref: "#/components/parameters/CampaignId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssessmentConfigRequest" }
+      responses:
+        "200": { description: Updated configuration }
+
+  /campaigns/{campaignId}/schedule:
+    post:
+      summary: Schedule campaign and dispatch candidate invite emails
+      parameters:
+        - { $ref: "#/components/parameters/CampaignId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200": { description: Invitations queued }
+
+  /candidate/invitations/{token}:
+    get:
+      summary: Inspect invitation status (masked email, campaign info)
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Valid invite summary }
+        "410": { description: Invite expired }
+
+  /candidate/otp/request:
+    post:
+      summary: Request 6-digit OTP to invited email
+      security: []
+      responses:
+        "202": { description: OTP queued }
+        "429": { description: Rate limited }
+
+  /candidate/otp/verify:
+    post:
+      summary: Verify 6-digit OTP and issue CandidateSession JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CandidateInviteVerifyRequest" }
+      responses:
+        "200": { description: CandidateSession JWT }
+        "401": { description: Invalid OTP }
+
+  /candidate/sessions/start:
+    post:
+      summary: Start assessment session and fetch questions (public test cases only)
+      security: [{ CandidateSessionAuth: [] }]
+      responses:
+        "200": { description: Locked questions and server coding_deadline_at }
+
+  /candidate/sessions/coding/run-sample:
+    post:
+      summary: Run candidate code against public sample test cases only
+      security: [{ CandidateSessionAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodingRunSampleRequest" }
+      responses:
+        "200": { description: Public test case execution output }
+
+  /candidate/sessions/coding/submit:
+    post:
+      summary: Enqueue server-authoritative evaluation against all test cases
+      security: [{ CandidateSessionAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodingRunSampleRequest" }
+      responses:
+        "202": { description: Submission queued }
+
+  /candidate/sessions/psychometric/responses:
+    put:
+      summary: Upsert WBPI-40 item responses
+      security: [{ CandidateSessionAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PsychometricResponseBatchRequest" }
+      responses:
+        "200": { description: Responses saved }
+
+  /candidate/sessions/submit:
+    post:
+      summary: Finalize assessment session and trigger report + webhook generation
+      security: [{ CandidateSessionAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "200": { description: Completion receipt }
+
+  /integrations/webhooks:
+    get:
+      summary: List organisation webhook endpoints
+      responses:
+        "200": { description: Webhook endpoints }
+    post:
+      summary: Create webhook endpoint and return one-time signing secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookCreateRequest" }
+      responses:
+        "201": { description: Created endpoint with whsec_ secret }
+
+  /integrations/campaigns:
+    post:
+      summary: Programmatic campaign creation via API Key
+      security: [{ ApiKeyAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampaignCreateRequest" }
+      responses:
+        "201": { description: Campaign created }
+
+  /integrations/campaigns/{campaignId}/candidates:
+    post:
+      summary: Programmatic candidate enrollment via API Key
+      security: [{ ApiKeyAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/CampaignId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IntegrationEnrollCandidateRequest" }
+      responses:
+        "201": { description: Candidates enrolled with invite links }
+
+  /integrations/reports/{campaignCandidateId}:
+    get:
+      summary: Fetch decoupled Coding & Psychometric report via API Key
+      security: [{ ApiKeyAuth: [] }]
+      parameters:
+        - name: campaignCandidateId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Full structured assessment report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssessmentReportResponse" }

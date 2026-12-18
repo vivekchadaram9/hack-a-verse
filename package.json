@@ -1,0 +1,22 @@
+{
+  "name": "signalbench-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SignalBench (Hack-a-verse) Multi-Tenant Coding & Psychometric Assessment Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@signalbench/api",
+    "dev:recruiter": "npm run dev --workspace=@signalbench/recruiter",
+    "dev:candidate": "npm run dev --workspace=@signalbench/candidate",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "seed:demo": "npm run seed:demo --workspace=@signalbench/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

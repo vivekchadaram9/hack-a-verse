@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "@signalbench/ui/tokens.css";
+
+@source "../../../../packages/ui/src";
+
+body {
+  background-color: var(--sb-bg-canvas);
+  color: var(--sb-text-primary);
+  font-family: var(--font-sans), Inter, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono), "JetBrains Mono", "Fira Code", monospace;
+}
