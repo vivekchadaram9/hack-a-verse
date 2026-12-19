@@ -245,7 +245,12 @@ export default function OverviewPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <p className="font-medium text-[#0F172A]">{c.job_title}</p>
-                        <p className="text-xs text-[#64748B]">{c.campaign_title}</p>
+                        <Link
+                          href={`/campaigns/${c.campaign_id}`}
+                          className="text-xs text-[#64748B] hover:text-[#1E296B] hover:underline"
+                        >
+                          {c.campaign_title}
+                        </Link>
                       </td>
                       <td className="px-4 py-3.5">
                         <AssessmentTypeBadge type={c.assigned_assessment_type} />

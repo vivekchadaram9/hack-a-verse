@@ -132,6 +132,7 @@ export default function CampaignsPage() {
                 <th className="px-4 py-3">Completed</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-5 py-3">Schedule</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
@@ -168,11 +169,27 @@ export default function CampaignsPage() {
                         : `Created ${new Date(c.created_at).toLocaleDateString()}`}
                     </span>
                   </td>
+                  <td className="px-5 py-3.5 text-right text-xs font-semibold">
+                    <div className="inline-flex items-center gap-3">
+                      <Link
+                        href={`/campaigns/${c._id}`}
+                        className="text-[#1E296B] hover:text-[#6D5DFC] hover:underline"
+                      >
+                        Manage &amp; add candidates
+                      </Link>
+                      <Link
+                        href={`/campaigns/new?draft=${c._id}`}
+                        className="text-[#64748B] hover:text-[#0F172A] hover:underline"
+                      >
+                        Edit
+                      </Link>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-[#64748B]">
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-[#64748B]">
                     No campaigns match your filters. Click &ldquo;Create assessment&rdquo; to launch one.
                   </td>
                 </tr>

@@ -21,6 +21,7 @@ import {
   Send,
   Sun,
   Terminal,
+  Unlock,
   XCircle,
 } from 'lucide-react';
 
@@ -137,13 +138,18 @@ export function CodingWorkspace({
 }: CodingWorkspaceProps) {
   const [darkTheme, setDarkTheme] = useState(true);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [clipboardEnabled, setClipboardEnabled] = useState(false);
+  const clipboardEnabledRef = useRef(false);
   const [clipboardBlockedMsg, setClipboardBlockedMsg] = useState<string | null>(null);
   const [activeConsoleTab, setActiveConsoleTab] = useState<'sample' | 'submission'>('sample');
   const [sampleOutput, setSampleOutput] = useState<SampleRunOutput | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const prevLenRef = useRef<number>(code.length);
 
+  clipboardEnabledRef.current = clipboardEnabled;
+
   const notifyBlockedClipboard = (action: string) => {
+    if (clipboardEnabledRef.current) return;
     setClipboardBlockedMsg('Copy, cut, and paste are disabled in the coding playground.');
     onBlockedClipboard?.(action);
   };
@@ -379,10 +385,39 @@ export function CodingWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 text-[11px] font-medium text-[#92400E]">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Copy/Paste Disabled
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setClipboardEnabled((prev) => {
+                  const next = !prev;
+                  clipboardEnabledRef.current = next;
+                  if (next) setClipboardBlockedMsg(null);
+                  return next;
+                });
+              }}
+              title={
+                clipboardEnabled
+                  ? 'Demo mode: copy/paste enabled. Click to lock again.'
+                  : 'Copy/paste disabled. Click to enable for demo.'
+              }
+              className={`sb-focus-ring inline-flex items-center gap-1 rounded-[6px] border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                clipboardEnabled
+                  ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]'
+                  : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] hover:bg-[#FEF3C7]'
+              }`}
+            >
+              {clipboardEnabled ? (
+                <>
+                  <Unlock className="h-3 w-3" aria-hidden="true" />
+                  Copy/Paste Enabled
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  Copy/Paste Disabled
+                </>
+              )}
+            </button>
             {confirmResetOpen ? (
               <div className="flex items-center gap-1.5 rounded-md bg-[#FEF2F2] px-2.5 py-1 text-xs text-[#991B1B]">
                 <span>Reset to starter?</span>
@@ -436,30 +471,35 @@ export function CodingWorkspace({
           </div>
         )}
 
-        {/* Monaco Editor Area (copy/cut/paste/drop strictly disabled) */}
+        {/* Monaco Editor Area (copy/cut/paste/drop controlled by demo toggle) */}
         <div
           className="flex-1 min-h-0 relative"
           onPasteCapture={(e) => {
+            if (clipboardEnabledRef.current) return;
             e.preventDefault();
             e.stopPropagation();
             notifyBlockedClipboard('paste');
           }}
           onCopyCapture={(e) => {
+            if (clipboardEnabledRef.current) return;
             e.preventDefault();
             e.stopPropagation();
             notifyBlockedClipboard('copy');
           }}
           onCutCapture={(e) => {
+            if (clipboardEnabledRef.current) return;
             e.preventDefault();
             e.stopPropagation();
             notifyBlockedClipboard('cut');
           }}
           onDropCapture={(e) => {
+            if (clipboardEnabledRef.current) return;
             e.preventDefault();
             e.stopPropagation();
             notifyBlockedClipboard('drop');
           }}
           onContextMenuCapture={(e) => {
+            if (clipboardEnabledRef.current) return;
             e.preventDefault();
           }}
         >
@@ -469,17 +509,27 @@ export function CodingWorkspace({
             theme={darkTheme ? 'vs-dark' : 'light'}
             value={code}
             onMount={(editor, monaco) => {
-              const block = (action: string) => () => notifyBlockedClipboard(action);
-              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyV, block('ctrl_v'));
-              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyC, block('ctrl_c'));
-              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyX, block('ctrl_x'));
-              editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Insert, block('shift_insert'));
-              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Insert, block('ctrl_insert'));
+              editor.onKeyDown((e) => {
+                if (clipboardEnabledRef.current) return;
+                const isPaste =
+                  ((e.ctrlKey || e.metaKey) && e.keyCode === monaco.KeyCode.KeyV) ||
+                  (e.shiftKey && e.keyCode === monaco.KeyCode.Insert);
+                const isCopy =
+                  (e.ctrlKey || e.metaKey) &&
+                  (e.keyCode === monaco.KeyCode.KeyC || e.keyCode === monaco.KeyCode.Insert);
+                const isCut = (e.ctrlKey || e.metaKey) && e.keyCode === monaco.KeyCode.KeyX;
+                if (isPaste || isCopy || isCut) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  notifyBlockedClipboard(isPaste ? 'paste' : isCopy ? 'copy' : 'cut');
+                }
+              });
               const domNode = editor.getContainerDomNode();
               (['paste', 'copy', 'cut', 'drop', 'contextmenu'] as const).forEach((evtName) => {
                 domNode.addEventListener(
                   evtName,
                   (ev) => {
+                    if (clipboardEnabledRef.current) return;
                     ev.preventDefault();
                     ev.stopPropagation();
                     if (evtName !== 'contextmenu') {
@@ -493,7 +543,7 @@ export function CodingWorkspace({
             onChange={(val) => {
               const nextVal = val ?? '';
               const delta = nextVal.length - prevLenRef.current;
-              if (delta > 200) {
+              if (!clipboardEnabledRef.current && delta > 200) {
                 onPasteBurst(delta);
               }
               prevLenRef.current = nextVal.length;
@@ -506,8 +556,8 @@ export function CodingWorkspace({
               lineNumbers: 'on',
               autoIndent: 'full',
               formatOnPaste: false,
-              contextmenu: false,
-              dragAndDrop: false,
+              contextmenu: clipboardEnabled,
+              dragAndDrop: clipboardEnabled,
               scrollBeyondLastLine: false,
               automaticLayout: true,
               tabSize: 2,
